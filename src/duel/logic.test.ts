@@ -4,6 +4,10 @@ import {
   applyLpOp,
   computeStat,
   createInitialState,
+  findCardAt,
+  freeZones,
+  moveCard,
+  placeCard,
   formatHistory,
   isDefeated,
   reset,
@@ -68,6 +72,9 @@ describe("攻守計算", () => {
     id: "x",
     owner: 0,
     kind: "monster",
+    zone: { area: "main", index: 0 },
+    defense: false,
+    faceDown: false,
     name: "テスト",
     baseAtk: 2500,
     baseDef: 2100,
@@ -100,6 +107,48 @@ describe("攻守計算", () => {
   });
 });
 
+describe("ゾーン", () => {
+  const monster = (owner: 0 | 1, area: "main" | "extra", index: number): FieldCard => ({
+    id: `${owner}-${area}-${index}`,
+    owner,
+    kind: "monster",
+    zone: { area, index },
+    defense: false,
+    faceDown: false,
+    name: "M",
+    baseAtk: 0,
+    baseDef: 0,
+    modifiers: [],
+    counters: [],
+    origin: "",
+    note: "",
+  });
+
+  test("同じゾーンには置けないが、相手の同じ番号のゾーンには置ける", () => {
+    let s = placeCard(createInitialState(), monster(0, "main", 2));
+    expect(placeCard(s, { ...monster(0, "main", 2), id: "dup" })).toBe(s);
+    s = placeCard(s, monster(1, "main", 2));
+    expect(s.field).toHaveLength(2);
+  });
+
+  test("エクストラモンスターゾーンは両者で共有", () => {
+    const s = placeCard(createInitialState(), monster(0, "extra", 0));
+    expect(findCardAt(s.field, 1, { area: "extra", index: 0 })?.owner).toBe(0);
+    expect(placeCard(s, monster(1, "extra", 0))).toBe(s);
+    expect(freeZones(s.field, 1, "monster")).toContainEqual({ area: "extra", index: 1 });
+    expect(freeZones(s.field, 1, "monster")).not.toContainEqual({ area: "extra", index: 0 });
+  });
+
+  test("空いている同じ種類のゾーンへだけ移動できる", () => {
+    let s = placeCard(createInitialState(), monster(0, "main", 0));
+    s = placeCard(s, monster(0, "main", 1));
+    expect(moveCard(s, "0-main-0", { area: "main", index: 1 })).toBe(s);
+    expect(moveCard(s, "0-main-0", { area: "spellTrap", index: 1 })).toBe(s);
+    s = moveCard(s, "0-main-0", { area: "extra", index: 1 });
+    expect(findCardAt(s.field, 0, { area: "extra", index: 1 })?.id).toBe("0-main-0");
+  });
+});
+
 describe("保存", () => {
   test("保存したものを復元できる", () => {
     const mem = new Map<string, string>();
@@ -110,6 +159,17 @@ describe("保存", () => {
     const s = applyLpOp(createInitialState(), 1, "damage", 300);
     saveState(storage, s);
     expect(loadState(storage)).toEqual(s);
+  });
+
+  test("ゾーンの無い古いデータは空きゾーンに置き直す", () => {
+    const old = createInitialState();
+    const card = { id: "a", owner: 0, kind: "spellTrap", name: "X", baseAtk: 0, baseDef: 0, modifiers: [], counters: [], origin: "", note: "" };
+    const raw = JSON.stringify({ ...old, field: [card, { ...card, id: "b" }] });
+    const loaded = loadState({ getItem: () => raw });
+    expect(loaded.field.map((c) => [c.zone, c.defense, c.faceDown])).toEqual([
+      [{ area: "spellTrap", index: 0 }, false, false],
+      [{ area: "spellTrap", index: 1 }, false, false],
+    ]);
   });
 
   test("壊れたデータは初期状態にする", () => {

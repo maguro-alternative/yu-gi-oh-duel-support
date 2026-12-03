@@ -48,10 +48,29 @@ export type SummonOrigin =
   | "extra"
   | "other";
 
+/** カードを置けるゾーン。index は持ち主から見て左から数える（エクストラモンスターゾーンは P1 から見て左から） */
+export type ZoneArea = "main" | "spellTrap" | "field" | "extra";
+
+export interface Zone {
+  area: ZoneArea;
+  index: number;
+}
+
+export const ZONE_COUNTS: Record<ZoneArea, number> = { main: 5, spellTrap: 5, field: 1, extra: 2 };
+
+export function kindForArea(area: ZoneArea): CardKind {
+  return area === "main" || area === "extra" ? "monster" : "spellTrap";
+}
+
 export interface FieldCard {
   id: string;
   owner: PlayerId;
   kind: CardKind;
+  zone: Zone;
+  /** 守備表示（モンスターのみ） */
+  defense: boolean;
+  /** 裏側表示（モンスターは裏側守備表示、魔法・罠はセット） */
+  faceDown: boolean;
   name: string;
   baseAtk: number;
   baseDef: number;
@@ -199,6 +218,38 @@ export function updateCard(
   fn: (card: FieldCard) => FieldCard,
 ): DuelState {
   return { ...state, field: state.field.map((c) => (c.id === id ? fn(c) : c)) };
+}
+
+/** そのゾーンにあるカード。エクストラモンスターゾーンは共有なので owner を見ない */
+export function findCardAt(field: FieldCard[], owner: PlayerId, zone: Zone): FieldCard | undefined {
+  return field.find(
+    (c) =>
+      c.zone.area === zone.area &&
+      c.zone.index === zone.index &&
+      (zone.area === "extra" || c.owner === owner),
+  );
+}
+
+/** owner が kind のカードを置ける空きゾーン（エクストラモンスターゾーンは除く） */
+export function freeZones(field: FieldCard[], owner: PlayerId, kind: CardKind): Zone[] {
+  const areas: ZoneArea[] = kind === "monster" ? ["main", "extra"] : ["spellTrap", "field"];
+  return areas.flatMap((area) =>
+    Array.from({ length: ZONE_COUNTS[area] }, (_, index) => ({ area, index })).filter(
+      (z) => !findCardAt(field, owner, z),
+    ),
+  );
+}
+
+export function placeCard(state: DuelState, card: FieldCard): DuelState {
+  if (findCardAt(state.field, card.owner, card.zone)) return state;
+  return { ...state, field: [...state.field, card] };
+}
+
+export function moveCard(state: DuelState, id: string, zone: Zone): DuelState {
+  const card = state.field.find((c) => c.id === id);
+  if (!card || kindForArea(zone.area) !== card.kind) return state;
+  if (findCardAt(state.field, card.owner, zone)) return state;
+  return updateCard(state, id, (c) => ({ ...c, zone }));
 }
 
 export function addCounter(card: FieldCard, name: string, delta: number): FieldCard {

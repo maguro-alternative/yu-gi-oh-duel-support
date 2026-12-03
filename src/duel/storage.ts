@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { createInitialState, type DuelState } from "./logic";
+import {
+  createInitialState,
+  findCardAt,
+  freeZones,
+  kindForArea,
+  ZONE_COUNTS,
+  type DuelState,
+  type FieldCard,
+} from "./logic";
 
 export const STORAGE_KEY = "ygo-duel-support:v1";
 
@@ -26,6 +34,12 @@ const schema = z.object({
       id: z.string(),
       owner: player,
       kind: z.enum(["monster", "spellTrap"]),
+      // ゾーン導入前のデータには無いので任意にし、読み込み時に補う
+      zone: z
+        .object({ area: z.enum(["main", "spellTrap", "field", "extra"]), index: z.number().int().min(0) })
+        .optional(),
+      defense: z.boolean().default(false),
+      faceDown: z.boolean().default(false),
       name: z.string(),
       baseAtk: z.number(),
       baseDef: z.number(),
@@ -50,7 +64,8 @@ export function loadState(storage: Pick<Storage, "getItem"> | undefined): DuelSt
     const raw = storage?.getItem(STORAGE_KEY);
     if (!raw) return createInitialState();
     const parsed = schema.safeParse(JSON.parse(raw));
-    return parsed.success ? (parsed.data as DuelState) : createInitialState();
+    if (!parsed.success) return createInitialState();
+    return { ...parsed.data, field: assignZones(parsed.data.field) } as DuelState;
   } catch {
     return createInitialState();
   }
@@ -62,4 +77,25 @@ export function saveState(storage: Pick<Storage, "setItem"> | undefined, state: 
   } catch {
     // 容量超過やプライベートモードでは保存をあきらめる
   }
+}
+
+type LoadedCard = Omit<FieldCard, "zone"> & { zone?: FieldCard["zone"] };
+
+/** ゾーンの無いカードを空きゾーンに置く。空きが無いカードや重なったカードは捨てる */
+function assignZones(cards: LoadedCard[]): FieldCard[] {
+  const placed: FieldCard[] = [];
+  for (const card of cards) {
+    const valid =
+      card.zone &&
+      card.zone.index < ZONE_COUNTS[card.zone.area] &&
+      kindForArea(card.zone.area) === card.kind &&
+      !findCardAt(placed, card.owner, card.zone);
+    const zone = card.zone
+      ? valid
+        ? card.zone
+        : undefined
+      : freeZones(placed, card.owner, card.kind).find((z) => z.area !== "extra");
+    if (zone) placed.push({ ...card, zone });
+  }
+  return placed;
 }
