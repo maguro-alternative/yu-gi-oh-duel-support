@@ -1,14 +1,15 @@
 {
   "extends": "./.void/tsconfig.json",
   "compilerOptions": {
-    "target": "ES2022",
+    "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": [
-      "void/env"
+      "void/env",
+      "vite/client"
     ],
     "jsx": "react-jsx"
   },
