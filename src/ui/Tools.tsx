@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { DuelState } from "../duel/logic";
+import { setPair, type DuelState, type Pair } from "../duel/logic";
 import { Modal } from "./Modal";
 
 function randomInt(maxExclusive: number): number {
@@ -80,11 +80,11 @@ export function SettingsDialog({
   onClose,
 }: {
   state: DuelState;
-  onSave: (initialLp: number, names: [string, string]) => void;
+  onSave: (initialLp: number, names: Pair<string>) => void;
   onClose: () => void;
 }) {
   const [lp, setLp] = useState(String(state.initialLp));
-  const [names, setNames] = useState<[string, string]>(state.names);
+  const [names, setNames] = useState<Pair<string>>(state.names);
   const lpNum = Number(lp);
   const valid = Number.isInteger(lpNum) && lpNum > 0;
   const started = state.history.length > 0;
@@ -141,11 +141,7 @@ export function SettingsDialog({
               className="input"
               value={names[i]}
               aria-label={`プレイヤー${i + 1}の名前`}
-              onChange={(e) => {
-                const next: [string, string] = [...names];
-                next[i] = e.target.value;
-                setNames(next);
-              }}
+              onChange={(e) => setNames((cur) => setPair(cur, i, e.target.value))}
             />
           ))}
         </fieldset>

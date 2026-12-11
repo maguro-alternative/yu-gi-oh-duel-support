@@ -15,6 +15,7 @@ import {
   formatHistory,
   isDefeated,
   reset,
+  setPair,
   undo,
   type FieldCard,
 } from "./logic";
@@ -87,6 +88,15 @@ describe("LP 操作", () => {
     expect(s.lp).toEqual([4000, 4000]);
     expect(s.names).toEqual(["A", "B"]);
     expect(s.history).toEqual([]);
+  });
+});
+
+describe("Pair", () => {
+  test("setPair は指定したプレイヤーの値だけ差し替えた新しい Pair を返す", () => {
+    const p = [1, 2] as const;
+    expect(setPair(p, 0, 9)).toEqual([9, 2]);
+    expect(setPair(p, 1, 9)).toEqual([1, 9]);
+    expect(p).toEqual([1, 2]);
   });
 });
 
