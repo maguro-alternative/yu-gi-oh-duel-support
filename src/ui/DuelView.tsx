@@ -8,6 +8,7 @@ import {
   type LpOpKind,
   type PlayerId,
 } from "../duel/logic";
+import { newId } from "../duel/id";
 import { useAnimatedNumber } from "./useDuel";
 
 const MAX_DIGITS = 7;
@@ -29,7 +30,9 @@ export function DuelView({ state, setState }: Props) {
     });
 
   const apply = (player: PlayerId, kind: LpOpKind) => {
-    setState((s) => applyLpOp(s, player, kind, value));
+    // 副作用（ID・時刻の取得）は updater の外で済ませ、updater は純粋に保つ
+    const meta = { id: newId(), at: Date.now() };
+    setState((s) => applyLpOp(s, { player, kind, amount: value }, meta));
     setInput("");
   };
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { reset } from "../src/duel/logic";
+import { applySettings, reset } from "../src/duel/logic";
 import { DuelView } from "../src/ui/DuelView";
 import { FieldView } from "../src/ui/FieldView";
 import { ConfirmDialog } from "../src/ui/Modal";
@@ -83,11 +83,7 @@ export default function HomePage() {
           state={state}
           onClose={close}
           onSave={(initialLp, names) => {
-            setState((s) =>
-              s.history.length === 0
-                ? { ...s, initialLp, names, lp: [initialLp, initialLp] }
-                : { ...s, initialLp, names },
-            );
+            setState((s) => applySettings(s, initialLp, names));
             close();
           }}
         />

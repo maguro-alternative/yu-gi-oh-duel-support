@@ -105,14 +105,6 @@ export function createInitialState(
   };
 }
 
-let idCounter = 0;
-export function newId(): string {
-  idCounter += 1;
-  return `${Date.now().toString(36)}-${idCounter.toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 6)}`;
-}
-
 /** LP の下限は 0、上限なし */
 function clampLp(value: number): number {
   return Math.max(0, Math.trunc(value));
@@ -133,13 +125,21 @@ export function computeLp(current: number, kind: LpOpKind, amount: number): numb
   }
 }
 
-export function applyLpOp(
-  state: DuelState,
-  player: PlayerId,
-  kind: LpOpKind,
-  amount = 0,
-  now = Date.now(),
-): DuelState {
+export interface LpOp {
+  player: PlayerId;
+  kind: LpOpKind;
+  /** damage / heal / set で使う値。halve / payHalf では無視する */
+  amount?: number;
+}
+
+/** 履歴 1 件ごとの ID と時刻。純粋性を保つため呼び出し側で作って渡す */
+export interface EntryMeta {
+  id: string;
+  at: number;
+}
+
+export function applyLpOp(state: DuelState, op: LpOp, meta: EntryMeta): DuelState {
+  const { player, kind, amount = 0 } = op;
   if ((kind === "damage" || kind === "heal") && amount <= 0) return state;
   const before = state.lp[player];
   const after = computeLp(before, kind, amount);
@@ -151,7 +151,7 @@ export function applyLpOp(
     lp,
     history: [
       ...state.history,
-      { id: newId(), player, kind, amount: recorded, before, after, at: now },
+      { id: meta.id, player, kind, amount: recorded, before, after, at: meta.at },
     ],
   };
 }
@@ -167,6 +167,17 @@ export function undo(state: DuelState): DuelState {
 /** 両者の LP を初期値に戻し、履歴とフィールドを消す */
 export function reset(state: DuelState): DuelState {
   return createInitialState(state.initialLp, state.names);
+}
+
+/** 初期 LP と名前を変える。まだ操作していなければ現在の LP にもすぐ反映する */
+export function applySettings(
+  state: DuelState,
+  initialLp: number,
+  names: [string, string],
+): DuelState {
+  return state.history.length === 0
+    ? { ...state, initialLp, names, lp: [initialLp, initialLp] }
+    : { ...state, initialLp, names };
 }
 
 export function isDefeated(state: DuelState, player: PlayerId): boolean {
@@ -243,6 +254,18 @@ export function freeZones(field: FieldCard[], owner: PlayerId, kind: CardKind): 
 export function placeCard(state: DuelState, card: FieldCard): DuelState {
   if (findCardAt(state.field, card.owner, card.zone)) return state;
   return { ...state, field: [...state.field, card] };
+}
+
+export function removeCard(state: DuelState, id: string): DuelState {
+  return { ...state, field: state.field.filter((c) => c.id !== id) };
+}
+
+export function addModifiers(card: FieldCard, modifiers: StatModifier[]): FieldCard {
+  return { ...card, modifiers: [...card.modifiers, ...modifiers] };
+}
+
+export function removeModifier(card: FieldCard, modifierId: string): FieldCard {
+  return { ...card, modifiers: card.modifiers.filter((m) => m.id !== modifierId) };
 }
 
 export function moveCard(state: DuelState, id: string, zone: Zone): DuelState {

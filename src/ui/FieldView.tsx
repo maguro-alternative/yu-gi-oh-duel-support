@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from "react";
 import {
   addCounter,
+  addModifiers,
   computeStat,
   findCardAt,
   freeZones,
   kindForArea,
   moveCard,
-  newId,
   originalStat,
   placeCard,
+  removeCard,
+  removeModifier,
   updateCard,
   type DuelState,
   type FieldCard,
@@ -19,6 +21,7 @@ import {
   type Zone,
   type ZoneArea,
 } from "../duel/logic";
+import { newId } from "../duel/id";
 import { ConfirmDialog } from "./Modal";
 
 export const ORIGIN_LABELS: Record<SummonOrigin, string> = {
@@ -182,7 +185,7 @@ export function FieldView({ state, setState }: Props) {
               setSelected({ owner: selectedCard.owner, zone: z });
             }}
             onRemove={() => {
-              setState((s) => ({ ...s, field: s.field.filter((c) => c.id !== selectedCard.id) }));
+              setState((s) => removeCard(s, selectedCard.id));
               setSelected(null);
             }}
             onClose={() => setSelected(null)}
@@ -623,10 +626,8 @@ function ModifierList({ card, onChange }: { card: FieldCard; onChange: EditorPro
     if (value === "") return;
     const v = Number(value) * (type === "add" ? sign : 1);
     const stats: StatKind[] = stat === "both" ? ["atk", "def"] : [stat];
-    onChange((c) => ({
-      ...c,
-      modifiers: [...c.modifiers, ...stats.map((s) => ({ id: newId(), stat: s, type, value: v, label: label.trim() }))],
-    }));
+    const modifiers = stats.map((s) => ({ id: newId(), stat: s, type, value: v, label: label.trim() }));
+    onChange((c) => addModifiers(c, modifiers));
     setValue("");
     setLabel("");
   };
@@ -653,7 +654,7 @@ function ModifierList({ card, onChange }: { card: FieldCard; onChange: EditorPro
               <button
                 className="btn btn-small"
                 aria-label="この変化を取り消す"
-                onClick={() => onChange((c) => ({ ...c, modifiers: c.modifiers.filter((x) => x.id !== m.id) }))}
+                onClick={() => onChange((c) => removeModifier(c, m.id))}
               >
                 ×
               </button>
