@@ -753,16 +753,6 @@ a {
     box-shadow 0.15s;
 }
 
-.zone-label {
-  font-size: 0.62rem;
-  line-height: 1.3;
-  color: color-mix(in srgb, var(--zc) 55%, #fff);
-  text-align: center;
-  white-space: pre-line;
-  padding: 0 4px;
-  opacity: 0.85;
-}
-
 .zone:hover:not(.zone-static) {
   border-color: var(--gold);
 }
