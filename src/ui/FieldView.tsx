@@ -42,13 +42,6 @@ const AREA_LABELS: Record<ZoneArea, string> = {
   extra: "エクストラモンスターゾーン",
 };
 
-const SHORT_LABELS: Record<ZoneArea, string> = {
-  main: "モンスター",
-  spellTrap: "魔法＆罠",
-  field: "フィールド",
-  extra: "EX\nモンスター",
-};
-
 const MOD_TYPE_LABELS: Record<StatModifier["type"], string> = {
   add: "増減する",
   set: "〇〇にする",
@@ -208,9 +201,7 @@ function MatCaption({ state, player }: { state: DuelState; player: PlayerId }) {
 
 function StaticZone({ label, owner }: { label: string; owner: PlayerId }) {
   return (
-    <div className={`zone zone-static owner-p${owner + 1}`} aria-label={`${label}`}>
-      <span className="zone-label">{label}</span>
-    </div>
+    <div className={`zone zone-static owner-p${owner + 1}`} aria-label={label} />
   );
 }
 
@@ -232,11 +223,10 @@ function ZoneCell({ names, zone, owner, card, selected, onClick }: ZoneCellProps
     selected ? "selected" : "",
     card ? "has-card" : "",
   ].join(" ");
-  const label = SHORT_LABELS[zone.area];
 
   return (
     <button className={cls} onClick={onClick} aria-label={`${zone.area === "extra" ? "" : `${names[owner]}の`}${zoneName(zone)}${card ? `: ${card.name}` : "（空き）"}`} aria-pressed={selected}>
-      {card ? <ZoneCard card={card} /> : <span className="zone-label">{isPendulum(zone) ? "魔法＆罠\nペンデュラム" : label}</span>}
+      {card && <ZoneCard card={card} />}
     </button>
   );
 }
