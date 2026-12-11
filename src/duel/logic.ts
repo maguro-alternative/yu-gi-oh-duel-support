@@ -3,17 +3,25 @@
 
 export type PlayerId = 0 | 1;
 
+/** 両プレイヤー分の値。index は PlayerId */
+export type Pair<T> = readonly [T, T];
+
+/** player の値だけ差し替えた新しい Pair を返す */
+export function setPair<T>(pair: Pair<T>, player: PlayerId, value: T): Pair<T> {
+  return player === 0 ? [value, pair[1]] : [pair[0], value];
+}
+
 export type LpOpKind = "damage" | "heal" | "halve" | "payHalf" | "set";
 
 export interface HistoryEntry {
-  id: string;
-  player: PlayerId;
-  kind: LpOpKind;
+  readonly id: string;
+  readonly player: PlayerId;
+  readonly kind: LpOpKind;
   /** damage / heal / set で指定された値。halve / payHalf では実際に減った量 */
-  amount: number;
-  before: number;
-  after: number;
-  at: number;
+  readonly amount: number;
+  readonly before: number;
+  readonly after: number;
+  readonly at: number;
 }
 
 export type StatKind = "atk" | "def";
@@ -25,16 +33,16 @@ export type StatKind = "atk" | "def";
  * - add:      攻撃力（守備力）を value だけ増減する（負数で減少）
  */
 export interface StatModifier {
-  id: string;
-  stat: StatKind;
-  type: "original" | "set" | "add";
-  value: number;
-  label: string;
+  readonly id: string;
+  readonly stat: StatKind;
+  readonly type: "original" | "set" | "add";
+  readonly value: number;
+  readonly label: string;
 }
 
 export interface Counter {
-  name: string;
-  count: number;
+  readonly name: string;
+  readonly count: number;
 }
 
 export type CardKind = "monster" | "spellTrap";
@@ -52,48 +60,48 @@ export type SummonOrigin =
 export type ZoneArea = "main" | "spellTrap" | "field" | "extra";
 
 export interface Zone {
-  area: ZoneArea;
-  index: number;
+  readonly area: ZoneArea;
+  readonly index: number;
 }
 
-export const ZONE_COUNTS: Record<ZoneArea, number> = { main: 5, spellTrap: 5, field: 1, extra: 2 };
+export const ZONE_COUNTS: Readonly<Record<ZoneArea, number>> = { main: 5, spellTrap: 5, field: 1, extra: 2 };
 
 export function kindForArea(area: ZoneArea): CardKind {
   return area === "main" || area === "extra" ? "monster" : "spellTrap";
 }
 
 export interface FieldCard {
-  id: string;
-  owner: PlayerId;
-  kind: CardKind;
-  zone: Zone;
+  readonly id: string;
+  readonly owner: PlayerId;
+  readonly kind: CardKind;
+  readonly zone: Zone;
   /** 守備表示（モンスターのみ） */
-  defense: boolean;
+  readonly defense: boolean;
   /** 裏側表示（モンスターは裏側守備表示、魔法・罠はセット） */
-  faceDown: boolean;
-  name: string;
-  baseAtk: number;
-  baseDef: number;
-  modifiers: StatModifier[];
-  counters: Counter[];
-  origin: SummonOrigin;
-  note: string;
+  readonly faceDown: boolean;
+  readonly name: string;
+  readonly baseAtk: number;
+  readonly baseDef: number;
+  readonly modifiers: readonly StatModifier[];
+  readonly counters: readonly Counter[];
+  readonly origin: SummonOrigin;
+  readonly note: string;
 }
 
 export interface DuelState {
-  version: 1;
-  initialLp: number;
-  names: [string, string];
-  lp: [number, number];
-  history: HistoryEntry[];
-  field: FieldCard[];
+  readonly version: 1;
+  readonly initialLp: number;
+  readonly names: Pair<string>;
+  readonly lp: Pair<number>;
+  readonly history: readonly HistoryEntry[];
+  readonly field: readonly FieldCard[];
 }
 
 export const DEFAULT_INITIAL_LP = 8000;
 
 export function createInitialState(
   initialLp = DEFAULT_INITIAL_LP,
-  names: [string, string] = ["プレイヤー1", "プレイヤー2"],
+  names: Pair<string> = ["プレイヤー1", "プレイヤー2"],
 ): DuelState {
   return {
     version: 1,
@@ -126,16 +134,16 @@ export function computeLp(current: number, kind: LpOpKind, amount: number): numb
 }
 
 export interface LpOp {
-  player: PlayerId;
-  kind: LpOpKind;
+  readonly player: PlayerId;
+  readonly kind: LpOpKind;
   /** damage / heal / set で使う値。halve / payHalf では無視する */
-  amount?: number;
+  readonly amount?: number;
 }
 
 /** 履歴 1 件ごとの ID と時刻。純粋性を保つため呼び出し側で作って渡す */
 export interface EntryMeta {
-  id: string;
-  at: number;
+  readonly id: string;
+  readonly at: number;
 }
 
 export function applyLpOp(state: DuelState, op: LpOp, meta: EntryMeta): DuelState {
@@ -144,11 +152,9 @@ export function applyLpOp(state: DuelState, op: LpOp, meta: EntryMeta): DuelStat
   const before = state.lp[player];
   const after = computeLp(before, kind, amount);
   const recorded = kind === "halve" || kind === "payHalf" ? before - after : amount;
-  const lp: [number, number] = [...state.lp];
-  lp[player] = after;
   return {
     ...state,
-    lp,
+    lp: setPair(state.lp, player, after),
     history: [
       ...state.history,
       { id: meta.id, player, kind, amount: recorded, before, after, at: meta.at },
@@ -159,9 +165,11 @@ export function applyLpOp(state: DuelState, op: LpOp, meta: EntryMeta): DuelStat
 export function undo(state: DuelState): DuelState {
   const last = state.history.at(-1);
   if (!last) return state;
-  const lp: [number, number] = [...state.lp];
-  lp[last.player] = last.before;
-  return { ...state, lp, history: state.history.slice(0, -1) };
+  return {
+    ...state,
+    lp: setPair(state.lp, last.player, last.before),
+    history: state.history.slice(0, -1),
+  };
 }
 
 /** 両者の LP を初期値に戻し、履歴とフィールドを消す */
@@ -173,7 +181,7 @@ export function reset(state: DuelState): DuelState {
 export function applySettings(
   state: DuelState,
   initialLp: number,
-  names: [string, string],
+  names: Pair<string>,
 ): DuelState {
   return state.history.length === 0
     ? { ...state, initialLp, names, lp: [initialLp, initialLp] }
@@ -185,7 +193,7 @@ export function isDefeated(state: DuelState, player: PlayerId): boolean {
 }
 
 /** 「P1: −1200 → 6800」形式の履歴表示 */
-export function formatHistory(entry: HistoryEntry, names?: [string, string]): string {
+export function formatHistory(entry: HistoryEntry, names?: Pair<string>): string {
   const who = names ? names[entry.player] : `P${entry.player + 1}`;
   const n = (v: number) => v.toLocaleString("ja-JP");
   switch (entry.kind) {
@@ -232,7 +240,7 @@ export function updateCard(
 }
 
 /** そのゾーンにあるカード。エクストラモンスターゾーンは共有なので owner を見ない */
-export function findCardAt(field: FieldCard[], owner: PlayerId, zone: Zone): FieldCard | undefined {
+export function findCardAt(field: readonly FieldCard[], owner: PlayerId, zone: Zone): FieldCard | undefined {
   return field.find(
     (c) =>
       c.zone.area === zone.area &&
@@ -242,8 +250,8 @@ export function findCardAt(field: FieldCard[], owner: PlayerId, zone: Zone): Fie
 }
 
 /** owner が kind のカードを置ける空きゾーン（エクストラモンスターゾーンは除く） */
-export function freeZones(field: FieldCard[], owner: PlayerId, kind: CardKind): Zone[] {
-  const areas: ZoneArea[] = kind === "monster" ? ["main", "extra"] : ["spellTrap", "field"];
+export function freeZones(field: readonly FieldCard[], owner: PlayerId, kind: CardKind): Zone[] {
+  const areas: readonly ZoneArea[] = kind === "monster" ? ["main", "extra"] : ["spellTrap", "field"];
   return areas.flatMap((area) =>
     Array.from({ length: ZONE_COUNTS[area] }, (_, index) => ({ area, index })).filter(
       (z) => !findCardAt(field, owner, z),
@@ -260,7 +268,7 @@ export function removeCard(state: DuelState, id: string): DuelState {
   return { ...state, field: state.field.filter((c) => c.id !== id) };
 }
 
-export function addModifiers(card: FieldCard, modifiers: StatModifier[]): FieldCard {
+export function addModifiers(card: FieldCard, modifiers: readonly StatModifier[]): FieldCard {
   return { ...card, modifiers: [...card.modifiers, ...modifiers] };
 }
 

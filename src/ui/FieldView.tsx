@@ -13,6 +13,7 @@ import {
   removeModifier,
   updateCard,
   type DuelState,
+  type Pair,
   type FieldCard,
   type PlayerId,
   type StatKind,
@@ -214,7 +215,7 @@ function StaticZone({ label, owner }: { label: string; owner: PlayerId }) {
 }
 
 interface ZoneCellProps {
-  names: [string, string];
+  names: Pair<string>;
   zone: Zone;
   owner: PlayerId;
   card: FieldCard | undefined;
@@ -283,7 +284,7 @@ function MiniStat({ card, stat }: { card: FieldCard; stat: StatKind }) {
 
 interface AddProps {
   selection: Selection;
-  names: [string, string];
+  names: Pair<string>;
   onAdd: (card: FieldCard) => void;
   onCancel: () => void;
 }

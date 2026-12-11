@@ -7,6 +7,7 @@ import {
   ZONE_COUNTS,
   type DuelState,
   type FieldCard,
+  type Zone,
 } from "./logic";
 
 export const STORAGE_KEY = "ygo-duel-support:v1";
@@ -82,20 +83,21 @@ export function saveState(storage: Pick<Storage, "setItem"> | undefined, state: 
 type LoadedCard = Omit<FieldCard, "zone"> & { zone?: FieldCard["zone"] };
 
 /** ゾーンの無いカードを空きゾーンに置く。空きが無いカードや重なったカードは捨てる */
-function assignZones(cards: LoadedCard[]): FieldCard[] {
-  const placed: FieldCard[] = [];
-  for (const card of cards) {
-    const valid =
-      card.zone &&
-      card.zone.index < ZONE_COUNTS[card.zone.area] &&
-      kindForArea(card.zone.area) === card.kind &&
-      !findCardAt(placed, card.owner, card.zone);
-    const zone = card.zone
-      ? valid
-        ? card.zone
-        : undefined
-      : freeZones(placed, card.owner, card.kind).find((z) => z.area !== "extra");
-    if (zone) placed.push({ ...card, zone });
+function assignZones(cards: readonly LoadedCard[]): readonly FieldCard[] {
+  return cards.reduce<readonly FieldCard[]>((placed, card) => {
+    const zone = resolveZone(placed, card);
+    return zone ? [...placed, { ...card, zone }] : placed;
+  }, []);
+}
+
+/** 置き済みのカード placed を踏まえて、card を置くゾーンを決める。置けなければ undefined */
+function resolveZone(placed: readonly FieldCard[], card: LoadedCard): Zone | undefined {
+  if (!card.zone) {
+    return freeZones(placed, card.owner, card.kind).find((z) => z.area !== "extra");
   }
-  return placed;
+  const valid =
+    card.zone.index < ZONE_COUNTS[card.zone.area] &&
+    kindForArea(card.zone.area) === card.kind &&
+    !findCardAt(placed, card.owner, card.zone);
+  return valid ? card.zone : undefined;
 }
